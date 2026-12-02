@@ -8,9 +8,9 @@ const __dirname = path.dirname(__filename);
 const app = express();
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3000;
-const CONTACT_RECIPIENT = process.env.CONTACT_EMAIL_TO || 'user@jimindev.com';
+const CONTACT_RECIPIENT = (process.env.CONTACT_EMAIL_TO || '').trim() || 'user@jimindev.com';
 const CONTACT_SCRIPT_URL =
-  process.env.GOOGLE_CONTACT_SCRIPT_URL ||
+  (process.env.GOOGLE_CONTACT_SCRIPT_URL || '').trim() ||
   'https://script.google.com/macros/s/AKfycbyBlgsErLA-emK3XyyCEqdgQ0bfolncqB4QBLqj4p_cYzu-TiywJtjkCNHJcvI36YeK/exec';
 
 const contactRateLimit = new Map();
@@ -19,6 +19,11 @@ function checkContactRateLimit(ip, maxAttempts = 5, windowMs = 60 * 1000) {
   const now = Date.now();
   const entry = contactRateLimit.get(ip);
   if (!entry || now - entry.windowStart > windowMs) {
+    if (contactRateLimit.size >= 2000) {
+      for (const [k, v] of contactRateLimit) {
+        if (now - v.windowStart > windowMs) contactRateLimit.delete(k);
+      }
+    }
     if (contactRateLimit.size >= 2000) {
       const oldest = contactRateLimit.keys().next().value;
       if (oldest !== undefined) contactRateLimit.delete(oldest);
@@ -34,8 +39,19 @@ function checkContactRateLimit(ip, maxAttempts = 5, windowMs = 60 * 1000) {
 }
 
 // Middleware
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 app.use(express.urlencoded({ extended: true, limit: '32kb' }));
 app.use(express.json({ limit: '32kb' }));
+
+// Canonicalize duplicate entry paths before static middleware
+app.get(['/main', '/src/main.html'], (req, res) => {
+  res.redirect(301, '/');
+});
 
 // Serve only public and frontend src directories (never expose server.js/package.json/Dockerfile)
 app.use(express.static(path.join(__dirname, 'public')));
@@ -44,10 +60,6 @@ app.use('/public', express.static(path.join(__dirname, 'public')));
 
 // Routes
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'src', 'main.html'));
-});
-
-app.get('/main', (req, res) => {
   res.sendFile(path.join(__dirname, 'src', 'main.html'));
 });
 

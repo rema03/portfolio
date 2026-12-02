@@ -85,6 +85,15 @@ document.addEventListener('DOMContentLoaded', () => {
     animObserver.observe(section);
   });
 
+  // 3.5 Touch / Tap toggle for Project Cards
+  const projectCards = document.querySelectorAll('.project-card');
+  projectCards.forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;
+      card.classList.toggle('is-flipped');
+    });
+  });
+
   // 4. Contact Form Submission Handler
   if (contactForm) {
     contactForm.addEventListener('submit', async (e) => {
@@ -108,8 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
           },
         });
 
+        const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
-          throw new Error('Server returned error status');
+          throw new Error(payload.error || 'Server returned error status');
         }
 
         if (successMsg) {
@@ -118,7 +128,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } catch (err) {
         console.error('Failed to submit contact form:', err);
-        alert('메시지 전송 중 오류가 발생했습니다. 나중에 다시 시도해 주세요.');
+        alert(err.message || '메시지 전송 중 오류가 발생했습니다. 나중에 다시 시도해 주세요.');
         submitBtn.disabled = false;
         submitBtn.innerText = originalBtnText;
       }
